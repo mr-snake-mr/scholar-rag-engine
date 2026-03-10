@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Scholar RAG Engine</title>
+
+<style>
+
+:root{
+    --bg:#f2f2f2;
+    --card:#ffffff;
+    --text:#111;
+    --accent:#2d6cdf;
+}
+
+.dark{
+    --bg:#0f172a;
+    --card:#1e293b;
+    --text:#e5e7eb;
+    --accent:#3b82f6;
+}
+
+body{
+    font-family: Arial;
+    background:var(--bg);
+    color:var(--text);
+    padding:40px;
+    transition:0.3s;
+}
+
+.container{
+    max-width:900px;
+    margin:auto;
+}
+
+.card{
+    background:var(--card);
+    padding:25px;
+    margin-bottom:25px;
+    border-radius:12px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.1);
+}
+
+button{
+    padding:10px 20px;
+    background:var(--accent);
+    color:white;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:0.9;
+}
+
+input[type=text]{
+    width:100%;
+    padding:10px;
+    margin-top:10px;
+    margin-bottom:10px;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+details{
+    margin-top:10px;
+    background:#f7f7f7;
+    padding:10px;
+    border-radius:6px;
+}
+
+.dark details{
+    background:#334155;
+}
+
+summary{
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.toggle{
+    float:right;
+}
+
+.status{
+    font-size:14px;
+    opacity:0.8;
+}
+
+/* LOADER */
+
+.loader{
+    display:none;
+    margin-top:10px;
+    font-size:14px;
+    color:var(--accent);
+}
+
+.spinner{
+    border:4px solid #f3f3f3;
+    border-top:4px solid var(--accent);
+    border-radius:50%;
+    width:18px;
+    height:18px;
+    animation:spin 1s linear infinite;
+    display:inline-block;
+    margin-right:8px;
+}
+
+@keyframes spin{
+    0%{transform:rotate(0deg)}
+    100%{transform:rotate(360deg)}
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>
+📚 Scholar RAG Engine
+<button class="toggle" onclick="toggleMode()">🌙</button>
+</h1>
+
+<!-- PDF Upload -->
+
+<div class="card">
+
+<h2>Upload PDF</h2>
+
+<input type="file" id="pdf">
+
+<br><br>
+
+<button onclick="upload()">Upload & Index</button>
+
+<div id="uploadLoader" class="loader">
+<span class="spinner"></span> Indexing document...
+</div>
+
+<p id="uploadStatus" class="status"></p>
+
+</div>
+
+<!-- Website Scraper -->
+
+<div class="card">
+
+<h2>Scrape Website</h2>
+
+<input type="text" id="url" placeholder="Paste website URL">
+
+<button onclick="scrape()">Scrape & Index</button>
+
+<div id="scrapeLoader" class="loader">
+<span class="spinner"></span> Scraping website and indexing...
+</div>
+
+<p id="scrapeStatus" class="status"></p>
+
+</div>
+
+<!-- Ask Question -->
+
+<div class="card">
+
+<h2>Ask Question</h2>
+
+<input type="text" id="question" placeholder="Ask something from indexed documents">
+
+<button onclick="ask()">Ask</button>
+
+<div id="askLoader" class="loader">
+<span class="spinner"></span> Retrieving answer...
+</div>
+
+</div>
+
+<!-- Answer -->
+
+<div class="card">
+
+<h2>Answer</h2>
+
+<p id="answer">Answer will appear here</p>
+
+<br>
+
+<button onclick="toggleChunks()">Show Retrieved Chunks</button>
+
+<div id="chunks" style="display:none;margin-top:15px;"></div>
+
+</div>
+
+</div>
+
+<script>
+
+function toggleMode(){
+    document.body.classList.toggle("dark")
+}
+
+async function upload(){
+
+    let file=document.getElementById("pdf").files[0]
+
+    if(!file){
+        alert("Please select a PDF")
+        return
+    }
+
+    document.getElementById("uploadLoader").style.display="block"
+
+    let formData=new FormData()
+
+    formData.append("file",file)
+
+    let res=await fetch("/upload",{
+        method:"POST",
+        body:formData
+    })
+
+    let data=await res.json()
+
+    document.getElementById("uploadLoader").style.display="none"
+
+    document.getElementById("uploadStatus").innerText="Status: "+data.status
+}
+
+async function scrape(){
+
+    let url=document.getElementById("url").value
+
+    if(!url){
+        alert("Enter a URL")
+        return
+    }
+
+    document.getElementById("scrapeLoader").style.display="block"
+
+    let formData=new FormData()
+
+    formData.append("url",url)
+
+    let res=await fetch("/scrape",{
+        method:"POST",
+        body:formData
+    })
+
+    let data=await res.json()
+
+    document.getElementById("scrapeLoader").style.display="none"
+
+    document.getElementById("scrapeStatus").innerText="Status: "+data.status
+}
+
+async function ask(){
+
+    let question=document.getElementById("question").value
+
+    if(!question){
+        alert("Enter a question")
+        return
+    }
+
+    document.getElementById("askLoader").style.display="block"
+
+    let formData=new FormData()
+
+    formData.append("question",question)
+
+    let res=await fetch("/ask",{
+        method:"POST",
+        body:formData
+    })
+
+    let data=await res.json()
+
+    document.getElementById("askLoader").style.display="none"
+
+    document.getElementById("answer").innerText=data.answer
+
+    let chunkDiv=document.getElementById("chunks")
+
+    chunkDiv.innerHTML=""
+
+    if(data.chunks){
+
+        data.chunks.forEach((c,i)=>{
+
+            chunkDiv.innerHTML+=`
+            <details>
+                <summary>Chunk ${i+1} (${c.source})</summary>
+                <p>${c.text}</p>
+            </details>
+            `
+
+        })
+
+    }
+
+}
+
+function toggleChunks(){
+
+    let div=document.getElementById("chunks")
+
+    if(div.style.display==="none")
+        div.style.display="block"
+    else
+        div.style.display="none"
+
+}
+
+</script>
+
+</body>
+</html>
