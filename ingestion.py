@@ -1,24 +1,19 @@
 from pypdf import PdfReader
-import re
+
 
 def extract_pdf(file):
 
     reader = PdfReader(file)
 
-    text = ""
+    pages = []
 
     for page in reader.pages:
 
         page_text = page.extract_text() or ""
 
-        # remove extra whitespace
-        page_text = re.sub(r"\s+", " ", page_text)
+        page_text = " ".join(page_text.split())
 
-        # remove exam formatting noise
-        page_text = re.sub(r"CO\d+", "", page_text)
-        page_text = re.sub(r"K\d+", "", page_text)
-        page_text = re.sub(r"\d+ Marks", "", page_text)
+        if page_text:
+            pages.append(page_text)
 
-        text += page_text + "\n"
-
-    return text
+    return "\n".join(pages)

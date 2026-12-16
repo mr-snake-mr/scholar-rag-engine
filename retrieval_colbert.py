@@ -1,13 +1,15 @@
-import torch
 import faiss
 import numpy as np
-
-from transformers import AutoTokenizer, AutoModel
+import torch
+from transformers import AutoModel, AutoTokenizer
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
 model = AutoModel.from_pretrained(MODEL_NAME)
+
+model.eval()
+
 
 class ColBERTRetriever:
 
@@ -16,10 +18,6 @@ class ColBERTRetriever:
         self.chunks = []
         self.doc_embeddings = []
         self.index = None
-
-    # -----------------------------
-    # EMBED TEXT TOKENS
-    # -----------------------------
 
     def embed(self, text):
 
@@ -34,50 +32,35 @@ class ColBERTRetriever:
         with torch.no_grad():
             outputs = model(**inputs)
 
-        embeddings = outputs.last_hidden_state.squeeze(0)
-
-        return embeddings.numpy()
-
-    # -----------------------------
-    # BUILD INDEX
-    # -----------------------------
+        return outputs.last_hidden_state.squeeze(0).numpy()
 
     def build_index(self, chunks):
 
         self.chunks = chunks
-        vectors = []
+        self.doc_embeddings = [self.embed(c["text"]) for c in chunks]
 
-        for c in chunks:
+        vectors = np.array(
+            [emb.mean(axis=0) for emb in self.doc_embeddings],
+            dtype="float32"
+        )
 
-            emb = self.embed(c["text"])
-            vectors.append(emb.mean(axis=0))
+        faiss.normalize_L2(vectors)
 
-        vectors = np.array(vectors).astype("float32")
-
-        dim = vectors.shape[1]
-
-        self.index = faiss.IndexFlatIP(dim)
-
+        self.index = faiss.IndexFlatIP(vectors.shape[1])
         self.index.add(vectors)
-
-    # -----------------------------
-    # QUERY
-    # -----------------------------
 
     def query(self, question, k=20):
 
-        q_emb = self.embed(question)  # token embeddings
+        if not self.chunks:
+            return []
+
+        q_emb = self.embed(question)
+
         scores = []
+        for d_emb in self.doc_embeddings:
+            sim = np.matmul(q_emb, d_emb.T)
+            scores.append(float(sim.max(axis=1).sum()))
 
-        for chunk in self.chunks:
+        order = np.argsort(scores)[::-1][:k]
 
-            d_emb = self.embed(chunk["text"])
-
-            sim = np.matmul(q_emb, d_emb.T)   # token similarity
-            score = sim.max(axis=1).sum()     # MaxSim
-
-            scores.append(score)
-
-        idx = np.argsort(scores)[::-1][:k]
-
-        return [self.chunks[i] for i in idx]
+        return [self.chunks[i] for i in order]

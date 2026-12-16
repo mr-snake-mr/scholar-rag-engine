@@ -24,8 +24,6 @@ body{
     display:flex;
 }
 
-/* sidebar */
-
 .sidebar{
     width:340px;
     min-width:340px;
@@ -70,8 +68,6 @@ body{
     margin-top:2px;
 }
 
-/* cards */
-
 .card{
     background:rgba(255,255,255,0.03);
     border:1px solid rgba(255,255,255,0.06);
@@ -115,8 +111,6 @@ body{
     color:#fff;
 }
 
-/* file input */
-
 .file-area{
     position:relative;
     border:2px dashed rgba(255,255,255,0.1);
@@ -150,8 +144,6 @@ body{
     font-weight:600;
 }
 
-/* text input */
-
 input[type=text]{
     width:100%;
     padding:10px 14px;
@@ -173,8 +165,6 @@ input[type=text]:focus{
 input[type=text]::placeholder{
     color:#555;
 }
-
-/* buttons */
 
 .btn{
     width:100%;
@@ -212,16 +202,12 @@ input[type=text]::placeholder{
     box-shadow:0 6px 20px rgba(59,130,246,0.35);
 }
 
-/* status */
-
 .status{
     font-size:11px;
     margin-top:8px;
     min-height:16px;
     color:#34d399;
 }
-
-/* sidebar bottom */
 
 .sidebar-footer{
     margin-top:auto;
@@ -257,16 +243,12 @@ input[type=text]::placeholder{
     letter-spacing:.5px;
 }
 
-/* main area */
-
 .main{
     flex:1;
     display:flex;
     flex-direction:column;
     height:100vh;
 }
-
-/* header bar */
 
 .topbar{
     padding:18px 28px;
@@ -293,8 +275,6 @@ input[type=text]::placeholder{
     border:1px solid rgba(52,211,153,0.2);
 }
 
-/* chat area */
-
 .chatbox{
     flex:1;
     overflow-y:auto;
@@ -319,8 +299,6 @@ input[type=text]::placeholder{
     background:rgba(255,255,255,0.08);
     border-radius:3px;
 }
-
-/* welcome */
 
 .welcome{
     display:flex;
@@ -349,8 +327,6 @@ input[type=text]::placeholder{
     max-width:360px;
     line-height:1.6;
 }
-
-/* messages */
 
 .message{
     max-width:78%;
@@ -389,8 +365,6 @@ input[type=text]::placeholder{
     opacity:0.6;
     font-weight:600;
 }
-
-/* chunks dropdown */
 
 details{
     margin-top:12px;
@@ -440,8 +414,6 @@ summary::-webkit-details-marker{
     color:#ccc;
     font-size:11px;
 }
-
-/* input bar */
 
 .input-bar{
     padding:16px 28px;
@@ -509,8 +481,6 @@ summary::-webkit-details-marker{
     stroke-linejoin:round;
 }
 
-/* loading */
-
 .typing{
     display:inline-flex;
     gap:4px;
@@ -531,8 +501,6 @@ summary::-webkit-details-marker{
 @keyframes bounce{
     to{opacity:.3;transform:translateY(-4px)}
 }
-
-/* responsive */
 
 @media(max-width:800px){
     body{flex-direction:column}
@@ -557,8 +525,6 @@ summary::-webkit-details-marker{
 
 <body>
 
-<!-- Sidebar -->
-
 <aside class="sidebar">
 
     <div class="logo">
@@ -569,7 +535,7 @@ summary::-webkit-details-marker{
         </div>
     </div>
 
-    <!-- Upload PDF -->
+    
 
     <div class="card">
         <div class="card-header">
@@ -586,7 +552,7 @@ summary::-webkit-details-marker{
         <p class="status" id="uploadStatus"></p>
     </div>
 
-    <!-- Scrape Website -->
+    
 
     <div class="card">
         <div class="card-header">
@@ -600,7 +566,7 @@ summary::-webkit-details-marker{
         <p class="status" id="scrapeStatus"></p>
     </div>
 
-    <!-- Footer stats -->
+    
 
     <div class="sidebar-footer">
         <div class="stats">
@@ -616,8 +582,6 @@ summary::-webkit-details-marker{
     </div>
 
 </aside>
-
-<!-- Main Chat -->
 
 <main class="main">
 
@@ -660,8 +624,6 @@ function clearWelcome(){
     if(w) w.remove()
 }
 
-/* Upload PDF */
-
 async function upload(){
 
     let file=document.getElementById("pdf").files[0]
@@ -690,9 +652,6 @@ async function upload(){
     sourceCount++
     updateStats()
 }
-
-
-/* Scrape Website */
 
 async function scrape(){
 
@@ -723,9 +682,6 @@ async function scrape(){
     updateStats()
 }
 
-
-/* Chat */
-
 async function send(){
 
     let msg=document.getElementById("msg").value
@@ -743,7 +699,7 @@ async function send(){
     messageCount++
     updateStats()
 
-    /* typing indicator */
+    
     let typingId="t"+Date.now()
     chat.innerHTML+=`<div class="message bot" id="${typingId}"><div class="typing"><span></span><span></span><span></span></div></div>`
     chat.scrollTop=chat.scrollHeight
@@ -758,13 +714,13 @@ async function send(){
 
     let data=await res.json()
 
-    /* remove typing */
+    
     let el=document.getElementById(typingId)
     if(el) el.remove()
 
     let answerHTML=`<div class="message bot"><div class="sender">Scholar AI</div>${data.answer}`
 
-    /* Retrieved chunks dropdown */
+    
 
     if(data.chunks){
 
@@ -794,8 +750,6 @@ async function send(){
 
     chat.scrollTop=chat.scrollHeight
 }
-
-/* File label update */
 
 document.getElementById("pdf").addEventListener("change",function(){
     let label=this.parentElement.querySelector(".label")

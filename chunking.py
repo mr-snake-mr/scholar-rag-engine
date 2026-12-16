@@ -1,8 +1,14 @@
 import re
 
+EXAM_HEADER = re.compile(
+    r"^(unit\s+[ivx\d]+|co\s*\d|april/?may|semester)\b|\b\d+\s*marks\b\.?$",
+    re.IGNORECASE
+)
+
+
 def chunk_text(text, source, chunk_size=120):
 
-    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentences = re.split(r"(?<=[.!?])\s+", text)
 
     chunks = []
     current = []
@@ -12,15 +18,10 @@ def chunk_text(text, source, chunk_size=120):
 
         s = s.strip()
 
-        # remove exam noise
-        if any(x in s for x in [
-            "APRIL/MAY",
-            "CO1",
-            "Marks",
-            "Bloom",
-            "Unit",
-            "Semester"
-        ]):
+        if not s:
+            continue
+
+        if EXAM_HEADER.search(s):
             continue
 
         words = s.split()
@@ -28,7 +29,7 @@ def chunk_text(text, source, chunk_size=120):
         if len(words) < 5:
             continue
 
-        if length + len(words) > chunk_size:
+        if length + len(words) > chunk_size and current:
 
             chunks.append({
                 "source": source,
@@ -48,22 +49,3 @@ def chunk_text(text, source, chunk_size=120):
         })
 
     return chunks
-def compress_context(text, question):
-
-    sentences = text.split(". ")
-
-    keywords = question.lower().split()
-
-    scored = []
-
-    for s in sentences:
-
-        score = sum(1 for k in keywords if k in s.lower())
-
-        scored.append((score, s))
-
-    scored.sort(reverse=True)
-
-    top = [s for _, s in scored[:3]]
-
-    return ". ".join(top)

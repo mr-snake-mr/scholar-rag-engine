@@ -11,7 +11,3 @@ torch
 transformers
 jinja2
 python-multipart
-transformers
-torch
-faiss-cpu
-numpy

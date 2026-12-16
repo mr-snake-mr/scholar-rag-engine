@@ -1,73 +1,88 @@
-from fastapi import FastAPI, UploadFile, Form, Request
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from pathlib import Path
 
-from ingestion import extract_pdf
+from fastapi import FastAPI, Form, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse
+
 from chunking import chunk_text
-from retrieval_colbert import ColBERTRetriever
+from ingestion import extract_pdf
+from llm import extractive_answer, generate_answer
 from reranker import rerank
-from llm import generate_answer
+from retrieval_colbert import ColBERTRetriever
 from scraper import scrape_url
 
-app = FastAPI()
+BASE_DIR = Path(__file__).resolve().parent
+INDEX_HTML = BASE_DIR / "templates" / "index.html"
 
-templates = Jinja2Templates(directory="templates")
+app = FastAPI(title="Scholar RAG Engine")
 
 retriever = ColBERTRetriever()
 
-# conversation memory
 chat_memory = []
 
 
 @app.get("/", response_class=HTMLResponse)
-async def home(request: Request):
-    return templates.TemplateResponse(
-        "index.html",
-        {"request": request}
-    )
+async def home():
+    return HTMLResponse(INDEX_HTML.read_text(encoding="utf-8"))
 
 
-# -----------------------
-# PDF Upload
-# -----------------------
+@app.get("/health")
+async def health():
+    return {"status": "ok", "chunks": len(retriever.chunks)}
+
 
 @app.post("/upload")
 async def upload(file: UploadFile):
 
-    text = extract_pdf(file.file)
+    try:
+        text = extract_pdf(file.file)
+    except Exception as exc:
+        return JSONResponse(
+            {"status": "Could not read that PDF", "error": str(exc)},
+            status_code=400
+        )
 
-    chunks = chunk_text(text, file.filename)
+    if not text.strip():
+        return JSONResponse(
+            {"status": "That PDF has no readable text. Scanned pages need OCR."},
+            status_code=400
+        )
 
-    if retriever.chunks:
-        retriever.build_index(retriever.chunks + chunks)
-    else:
-        retriever.build_index(chunks)
+    chunks = chunk_text(text, file.filename or "document")
 
-    return {"status": "PDF indexed"}
+    if not chunks:
+        return JSONResponse(
+            {"status": "That PDF has no usable text."},
+            status_code=400
+        )
 
+    retriever.build_index(retriever.chunks + chunks)
 
-# -----------------------
-# Website Scraper
-# -----------------------
+    return {"status": "PDF indexed, " + str(len(chunks)) + " chunks"}
+
 
 @app.post("/scrape")
 async def scrape(url: str = Form(...)):
 
-    text = scrape_url(url)
+    try:
+        text = scrape_url(url)
+    except Exception as exc:
+        return JSONResponse(
+            {"status": "Could not read that page", "error": str(exc)},
+            status_code=400
+        )
 
     chunks = chunk_text(text, url)
 
-    if retriever.chunks:
-        retriever.build_index(retriever.chunks + chunks)
-    else:
-        retriever.build_index(chunks)
+    if not chunks:
+        return JSONResponse(
+            {"status": "That page has no usable text."},
+            status_code=400
+        )
 
-    return {"status": "Website indexed"}
+    retriever.build_index(retriever.chunks + chunks)
 
+    return {"status": "Website indexed, " + str(len(chunks)) + " chunks"}
 
-# -----------------------
-# Chat endpoint
-# -----------------------
 
 @app.post("/chat")
 async def chat(message: str = Form(...)):
@@ -80,28 +95,18 @@ async def chat(message: str = Form(...)):
         return {"answer": "Please index a document first."}
 
     reranked = rerank(message, retrieved)
-
     top_chunks = reranked[:3]
 
     context = "\n\n".join(c["text"] for c in top_chunks)
 
-    # build conversation history
     history = ""
     for m in chat_memory[-4:]:
-        history += f"{m['role']}: {m['content']}\n"
+        history += m["role"] + ": " + m["content"] + "\n"
 
-    prompt_context = f"""
-Conversation history:
-{history}
-
-Context:
-{context}
-
-User question:
-{message}
-"""
-
-    answer = generate_answer(prompt_context, message)
+    try:
+        answer = generate_answer(context, message, history)
+    except Exception:
+        answer = extractive_answer(context, message)
 
     chat_memory.append({"role": "user", "content": message})
     chat_memory.append({"role": "assistant", "content": answer})
